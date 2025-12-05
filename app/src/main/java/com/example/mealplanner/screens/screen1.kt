@@ -1,0 +1,261 @@
+package com.example.mealplanner.screens
+
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+data class Recipe(
+    val name: String,
+    val mealTime: String,
+    val ingredients: List<String>
+)
+@Preview
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun Screen1(
+    modifier: Modifier = Modifier.background(Color.White)
+) {
+    var recipeName by remember { mutableStateOf("") }
+    var selectedMealTime by remember { mutableStateOf("Breakfast") }
+    var currentIngredient by remember { mutableStateOf("") }
+    var ingredients by remember { mutableStateOf(listOf<String>()) }
+    var expanded by remember { mutableStateOf(false) }
+
+    val mealTimes = listOf("Breakfast", "Lunch", "Dinner")
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.Start
+    ) {
+
+
+        OutlinedTextField(
+            value = recipeName,
+            onValueChange = { recipeName = it },
+            label = { Text("Recipe Name", color = Color.Black) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.Black,
+                unfocusedTextColor = Color.Black
+            )
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = !expanded }
+        ) {
+            OutlinedTextField(
+                value = selectedMealTime,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Meal Time", color = Color.Black) },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.Black,
+                    unfocusedTextColor = Color.Black
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+            )
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
+            ) {
+                mealTimes.forEach { mealTime ->
+                    DropdownMenuItem(
+                        onClick = {
+                            selectedMealTime = mealTime
+                            expanded = false
+                        },
+                        text = {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .border(
+                                        width = 1.dp,
+                                        color = Color.Gray, // border color
+                                        shape = RoundedCornerShape(8.dp)
+                                    ),
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color(0xFF1F1F1F) // background color
+                            ) {
+                                Text(
+                                    text = mealTime,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+                    )
+
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text(
+            text = "Ingredients",
+            fontSize = 18.sp,
+            modifier = Modifier.padding(bottom = 8.dp),
+            color = Color.Black
+        )
+
+        if (ingredients.isNotEmpty()) {
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ingredients.forEach { ingredient ->
+                    IngredientChip(
+                        ingredient = ingredient,
+                        onRemove = {
+                            ingredients = ingredients.filter { it != ingredient }
+                        }
+                    )
+                }
+            }
+        }
+
+        OutlinedTextField(
+            value = currentIngredient,
+            onValueChange = { value ->
+                currentIngredient = value
+                if (value.endsWith(",")) {
+                    val ingredient = value.dropLast(1).trim()
+                    if (ingredient.trim().replace(",", "").isNotEmpty()) {
+                        ingredients = ingredients + ingredient
+                        currentIngredient = ""
+                    }
+                    else{
+                        currentIngredient = ""
+                    }
+                }
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.Black,
+                unfocusedTextColor = Color.Black
+            ),
+            label = { Text("Add ingredient (type comma to add)", color = Color.Black) },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("e.g., flour, sugar, eggs",color= Color.Black) }
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Button(
+            onClick = {
+                val ingredient = currentIngredient.trim()
+                if (currentIngredient.trim().replace(",", "").isNotEmpty()) {
+                    ingredients = ingredients + ingredient
+                    currentIngredient = ""
+                } else {
+                    currentIngredient = ""
+                }
+            },
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color.Black,
+                contentColor = Color.White,
+                disabledContainerColor = Color.Gray,
+                disabledContentColor = Color.LightGray
+            ),
+            modifier = Modifier.align(Alignment.End)
+        ) {
+            Text("Add Ingredient", color = Color.White)
+        }
+
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Save Recipe Button
+        Button(
+            onClick = {
+                // Create recipe object
+                val recipe = Recipe(
+                    name = recipeName,
+                    mealTime = selectedMealTime,
+                    ingredients = ingredients
+                )
+
+                // TODO: Save to Room database later
+                // For now, just print to console
+                println("Recipe saved: $recipe")
+
+                // Clear form
+                recipeName = ""
+                selectedMealTime = "Breakfast"
+                currentIngredient = ""
+                ingredients = emptyList()
+            },
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color.Black,
+                contentColor = Color.White,
+                disabledContainerColor = Color.Gray,
+                disabledContentColor = Color.LightGray
+            ),
+            modifier = Modifier.fillMaxWidth(),
+            enabled = recipeName.isNotEmpty() && ingredients.isNotEmpty()
+        ) {
+            Text("Save Recipe", fontSize = 16.sp, color = Color.White)
+        }
+    }
+}
+
+@Composable
+fun IngredientChip(
+    ingredient: String,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = Color.Black
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = ingredient,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            IconButton(
+                onClick = onRemove,
+                modifier = Modifier.size(20.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Remove ingredient",
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+        }
+    }
+}
