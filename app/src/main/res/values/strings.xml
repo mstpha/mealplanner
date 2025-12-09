@@ -1,9 +1,9 @@
 <resources>
-    <string name="app_name">mealplanner</string>
-    <string name="screen_1">Add a Recipe!</string>
-    <string name="screen_2">Screen 2</string>
-    <string name="screen_3">Screen 3</string>
-    <string name="screen_4">Screen 4</string>
-    <string name="screen_5">Screen 5</string>
+    <string name="app_name">Meal Planner</string>
+    <string name="screen_1">Add Recipe</string>
+    <string name="screen_2">My Recipes</string>
+    <string name="screen_3">Recipe Details</string>
+    <string name="screen_4">Shopping List</string>
+    <string name="screen_5">Week Plan</string>
     <string name="back_button">Back</string>
 </resources>
