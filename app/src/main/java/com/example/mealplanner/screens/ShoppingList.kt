@@ -3,7 +3,6 @@ package com.mealplanner.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -21,6 +20,7 @@ import com.example.mealplanner.data.entity.ShoppingListEntity
 import com.example.mealplanner.viewmodel.ShoppingListViewModel
 import kotlinx.coroutines.launch
 
+
 @Composable
 fun ShoppingList(
     modifier: Modifier = Modifier,
@@ -35,18 +35,27 @@ fun ShoppingList(
     var showClearDialog by remember { mutableStateOf(false) }
     var filterOption by remember { mutableStateOf("All") }
 
-    // Group items by day
-    val groupedItems = when (filterOption) {
-        "All" -> shoppingItems.groupBy { it.dayOfWeek }
-        "Unpurchased" -> shoppingItems.filter { !it.isPurchased }.groupBy { it.dayOfWeek }
-        "Purchased" -> shoppingItems.filter { it.isPurchased }.groupBy { it.dayOfWeek }
-        else -> shoppingItems.groupBy { it.dayOfWeek }
+    // Filter items first
+    val filteredItems = when (filterOption) {
+        "All" -> shoppingItems
+        "Unpurchased" -> shoppingItems.filter { !it.isPurchased }
+        "Purchased" -> shoppingItems.filter { it.isPurchased }
+        else -> shoppingItems
     }
 
+    // Group by day first, then by mealPlanId
+    val groupedByDay: Map<String, Map<Long, List<ShoppingListEntity>>> = filteredItems
+        .groupBy { it.dayOfWeek }
+        .mapValues { (_, dayItems) ->
+            dayItems.groupBy { it.mealPlanId }
+        }
+
     val daysOrder = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-    val sortedGroupedItems = groupedItems.toSortedMap(compareBy { day ->
-        daysOrder.indexOf(day).takeIf { it != -1 } ?: Int.MAX_VALUE
-    })
+    val sortedGroupedItems = groupedByDay.toList()
+        .sortedBy { (day, _) ->
+            daysOrder.indexOf(day).takeIf { it != -1 } ?: Int.MAX_VALUE
+        }
+        .toMap()
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -152,11 +161,11 @@ fun ShoppingList(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    sortedGroupedItems.forEach { (day, items) ->
+                    sortedGroupedItems.forEach { (day, mealGroups) ->
                         item {
-                            DaySection(
+                            DaySectionWithMeals(
                                 day = day,
-                                items = items,
+                                mealGroups = mealGroups,
                                 onItemChecked = { item, checked ->
                                     scope.launch {
                                         shoppingListViewModel.updateShoppingItem(
@@ -213,9 +222,9 @@ fun ShoppingList(
 }
 
 @Composable
-fun DaySection(
+fun DaySectionWithMeals(
     day: String,
-    items: List<ShoppingListEntity>,
+    mealGroups: Map<Long, List<ShoppingListEntity>>,
     onItemChecked: (ShoppingListEntity, Boolean) -> Unit,
     onItemDeleted: (ShoppingListEntity) -> Unit
 ) {
@@ -237,23 +246,107 @@ fun DaySection(
             )
         }
 
-        // Items
+        // Meals grouped by mealPlanId
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5))
         ) {
             Column(
-                modifier = Modifier.padding(8.dp)
+                modifier = Modifier.padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items.forEach { item ->
-                    ShoppingItemRow(
-                        item = item,
-                        onChecked = { onItemChecked(item, it) },
-                        onDelete = { onItemDeleted(item) }
+                mealGroups.forEach { (mealPlanId, items) ->
+                    val firstItem = items.firstOrNull()
+                    if (firstItem != null) {
+                        MealSection(
+                            recipeName = firstItem.recipeName,
+                            mealTime = firstItem.mealTime,
+                            items = items,
+                            onItemChecked = onItemChecked,
+                            onItemDeleted = onItemDeleted
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun MealSection(
+    recipeName: String,
+    mealTime: String,
+    items: List<ShoppingListEntity>,
+    onItemChecked: (ShoppingListEntity, Boolean) -> Unit,
+    onItemDeleted: (ShoppingListEntity) -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        // Recipe Name and Meal Time Header
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(8.dp),
+            color = Color(0xFF424242)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Recipe Name
+                Text(
+                    text = recipeName.ifEmpty { "Unknown Recipe" },
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    modifier = Modifier.weight(1f)
+                )
+
+                // Meal Time Badge
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFF616161)
+                ) {
+                    Text(
+                        text = mealTime.ifEmpty { "Meal" },
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                // Item Count Badge
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.Black
+                ) {
+                    Text(
+                        text = "${items.size} items",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
             }
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        // Ingredients for this meal
+        items.forEach { item ->
+            ShoppingItemRow(
+                item = item,
+                onChecked = { onItemChecked(item, it) },
+                onDelete = { onItemDeleted(item) }
+            )
         }
     }
 }
@@ -267,7 +360,7 @@ fun ShoppingItemRow(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = 2.dp),
         shape = RoundedCornerShape(8.dp),
         color = Color.White
     ) {

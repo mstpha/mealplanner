@@ -15,6 +15,10 @@ interface RecipeDao {
     @Query("SELECT * FROM recipes WHERE mealTime = :mealTime")
     fun getRecipesByMealTime(mealTime: String): Flow<List<RecipeEntity>>
 
+
+    @Query("SELECT * FROM recipes WHERE apiId = :apiId LIMIT 1")
+    suspend fun getRecipeByApiId(apiId: String): RecipeEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertRecipe(recipe: RecipeEntity): Long
 

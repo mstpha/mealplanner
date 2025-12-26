@@ -29,11 +29,6 @@ class ShoppingListViewModel(application: Application) : AndroidViewModel(applica
         )
     }
 
-    fun insertShoppingItem(item: ShoppingListEntity) {
-        viewModelScope.launch {
-            repository.insertShoppingItem(item)
-        }
-    }
 
     fun updateShoppingItem(item: ShoppingListEntity) {
         viewModelScope.launch {

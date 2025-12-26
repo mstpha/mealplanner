@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -23,12 +24,15 @@ import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.example.mealplanner.R
 import com.example.mealplanner.screens.AddRecipe
+import com.example.mealplanner.screens.EditRecipe
 import com.example.mealplanner.viewmodel.RecipeViewModel
 import com.mealplanner.screens.Home
 import com.mealplanner.screens.RecipeInfo
@@ -41,6 +45,7 @@ enum class AppScreen(
 ) {
     Home(title = R.string.screen_2, icon = Icons.Default.Home),
     AddRecipe(title = R.string.screen_1, icon = Icons.Default.Add),
+    EditRecipe(title = R.string.screen_6, icon = Icons.Default.Edit),
     RecipeInfo(title = R.string.screen_3, icon = Icons.Default.Info),
     ShoppingList(title = R.string.screen_4, icon = Icons.Default.ShoppingCart),
     WeekPlan(title = R.string.screen_5, icon = Icons.Default.DateRange)
@@ -85,7 +90,9 @@ fun BottomNavigationBar(
     ) {
         // Home Tab
         NavigationBarItem(
-            selected = currentDestination?.hierarchy?.any { it.route == AppScreen.Home.name } == true,
+            selected = currentDestination?.hierarchy?.any {
+                it.route == AppScreen.Home.name || it.route?.startsWith("${AppScreen.Home.name}/") == true
+            } == true,
             onClick = { onTabSelected(AppScreen.Home) },
             icon = {
                 Icon(
@@ -133,19 +140,19 @@ fun NavGraph(
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route ?: AppScreen.Home.name
-    val currentScreen = when {
-        route?.startsWith(AppScreen.RecipeInfo.name) == true -> AppScreen.RecipeInfo
-        route == AppScreen.Home.name -> AppScreen.Home
-        route == AppScreen.AddRecipe.name -> AppScreen.AddRecipe
-        route == AppScreen.ShoppingList.name -> AppScreen.ShoppingList
-        route == AppScreen.WeekPlan.name -> AppScreen.WeekPlan
+    val currentScreen = when (backStackEntry?.destination?.route) {
+        "${AppScreen.RecipeInfo.name}/{id}" -> AppScreen.RecipeInfo
+        "${AppScreen.EditRecipe.name}/{id}" -> AppScreen.EditRecipe
+        "${AppScreen.Home.name}/{mealFilter}" -> AppScreen.Home
+        AppScreen.Home.name -> AppScreen.Home
+        AppScreen.AddRecipe.name -> AppScreen.AddRecipe
+        AppScreen.ShoppingList.name -> AppScreen.ShoppingList
+        AppScreen.WeekPlan.name -> AppScreen.WeekPlan
         else -> AppScreen.Home
     }
 
-    // Get current destination for bottom navigation
     val currentDestination = navController.currentDestination
 
-    // Shared ViewModel across screens
     val recipeViewModel: RecipeViewModel = viewModel()
 
     Scaffold(
@@ -157,23 +164,16 @@ fun NavGraph(
             )
         },
         bottomBar = {
-            // Show bottom navigation only for main screens (not for AddRecipe or RecipeInfo)
             when (currentScreen) {
                 AppScreen.Home, AppScreen.ShoppingList, AppScreen.WeekPlan -> {
                     BottomNavigationBar(
                         currentDestination = currentDestination,
                         onTabSelected = { screen ->
                             navController.navigate(screen.name) {
-                                // Pop up to the start destination of the graph to
-                                // avoid building up a large stack of destinations
-                                // on the back stack as users select items
                                 popUpTo(navController.graph.findStartDestination().id) {
                                     saveState = true
                                 }
-                                // Avoid multiple copies of the same destination when
-                                // reselecting the same item
                                 launchSingleTop = true
-                                // Restore state when reselecting a previously selected item
                                 restoreState = true
                             }
                         }
@@ -192,6 +192,7 @@ fun NavGraph(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            // Home without filter
             composable(route = AppScreen.Home.name) {
                 Home(
                     viewModel = recipeViewModel,
@@ -200,7 +201,32 @@ fun NavGraph(
                     },
                     onRecipeClick = { recipe ->
                         navController.navigate("${AppScreen.RecipeInfo.name}/${recipe.id}")
+                    },
+
+                    initialMealFilter = null
+                )
+            }
+
+            // Home with meal filter
+            composable(
+                route = "${AppScreen.Home.name}/{mealFilter}",
+                arguments = listOf(
+                    navArgument("mealFilter") {
+                        type = NavType.StringType
                     }
+                )
+            ) { backStackEntry ->
+                val mealFilter = backStackEntry.arguments?.getString("mealFilter")
+                Home(
+                    viewModel = recipeViewModel,
+                    onAddRecipeClick = {
+                        navController.navigate(AppScreen.AddRecipe.name)
+                    },
+                    onRecipeClick = { recipe ->
+                        navController.navigate("${AppScreen.RecipeInfo.name}/${recipe.id}")
+                    },
+
+                    initialMealFilter = mealFilter
                 )
             }
 
@@ -208,15 +234,51 @@ fun NavGraph(
                 AddRecipe(
                     viewModel = recipeViewModel,
                     onRecipeSaved = {
-                        // Navigate back to home after saving
                         navController.popBackStack()
                     }
                 )
             }
 
-            composable(route = "${AppScreen.RecipeInfo.name}/{id}") { backStackEntry ->
-                val id = backStackEntry.arguments?.getString("id")?.toLong()
-                RecipeInfo(recipeId = id)
+            // Edit Recipe screen
+            composable(
+                route = "${AppScreen.EditRecipe.name}/{id}",
+                arguments = listOf(
+                    navArgument("id") {
+                        type = NavType.LongType
+                    }
+                )
+            ) { backStackEntry ->
+                val id = backStackEntry.arguments?.getLong("id")
+                EditRecipe(
+                    recipeId = id,
+                    viewModel = recipeViewModel,
+                    onRecipeUpdated = {
+                        navController.popBackStack()
+                    },
+                    onNavigateBack = {
+                        navController.popBackStack()
+                    }
+                )
+            }
+
+            composable(
+                route = "${AppScreen.RecipeInfo.name}/{id}",
+                arguments = listOf(
+                    navArgument("id") {
+                        type = NavType.LongType
+                    }
+                )
+            ) { backStackEntry ->
+                val id = backStackEntry.arguments?.getLong("id")
+                RecipeInfo(
+                    recipeId = id,
+                    onNavigateBack = {
+                        navController.popBackStack()
+                    },
+                    onNavigateToEdit = { recipeId ->
+                        navController.navigate("${AppScreen.EditRecipe.name}/${recipeId}")
+                    }
+                )
             }
 
             composable(route = AppScreen.ShoppingList.name) {
@@ -224,7 +286,19 @@ fun NavGraph(
             }
 
             composable(route = AppScreen.WeekPlan.name) {
-                WeekPlan()
+                WeekPlan(
+                    onRecipeClick = { recipeId ->
+                        navController.navigate("${AppScreen.RecipeInfo.name}/${recipeId}")
+                    },
+                    onNavigateToHomeWithFilter = { mealTime ->
+                        navController.navigate("${AppScreen.Home.name}/${mealTime}") {
+                            popUpTo(AppScreen.Home.name) {
+                                inclusive = true
+                            }
+                            launchSingleTop = true
+                        }
+                    }
+                )
             }
         }
     }

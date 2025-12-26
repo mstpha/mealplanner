@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
 fun WeekPlan(
     modifier: Modifier = Modifier,
     onRecipeClick: (Long) -> Unit = {},
+    onNavigateToHomeWithFilter: (String) -> Unit = {},
     mealPlanViewModel: MealPlanViewModel = viewModel(),
     recipeViewModel: RecipeViewModel = viewModel()
 ) {
@@ -45,17 +46,6 @@ fun WeekPlan(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // Get meal plans for selected day
-    val dayMealPlans = mealPlans.filter { it.mealPlan.dayOfWeek == selectedDay }
-
-
-
-    val breakfastMeal = dayMealPlans.find { it.mealPlan.mealTime == "Breakfast" }
-    val lunchMeal = dayMealPlans.find { it.mealPlan.mealTime == "Lunch" }
-    val dinnerMeal = dayMealPlans.find { it.mealPlan.mealTime == "Dinner" }
-
-
-
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = modifier
@@ -64,95 +54,119 @@ fun WeekPlan(
                 .padding(horizontal = 16.dp)
                 .verticalScroll(rememberScrollState())
         ) {
-            // Title
             Text(
                 text = "Weekly Meal Plan",
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.Black
+                color = Color.Black,
+                modifier = Modifier.padding(top = 16.dp)
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Day Selector
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 daysOfWeek.forEach { day ->
-                    DayChip(
-                        day = day,
-                        isSelected = day == selectedDay,
-                        onClick = { selectedDay = day },
-                        hasMeals = mealPlans.any { it.mealPlan.dayOfWeek == day }
-                    )
+                    Column {
+                        DayChip(
+                            day = day,
+                            isSelected = day == selectedDay,
+                            onClick = { selectedDay = day },
+                            hasMeals = mealPlans.any { it.mealPlan.dayOfWeek == day }
+                        )
+
+                        if (day == selectedDay) {
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            if (isLoading) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 32.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(color = Color.Black)
+                                }
+                            } else {
+                                val dayMealPlans = mealPlans.filter { it.mealPlan.dayOfWeek == day }
+                                val breakfastMeal = dayMealPlans.find { it.mealPlan.mealTime == "Breakfast" }
+                                val lunchMeal = dayMealPlans.find { it.mealPlan.mealTime == "Lunch" }
+                                val dinnerMeal = dayMealPlans.find { it.mealPlan.mealTime == "Dinner" }
+
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    // Breakfast
+                                    MealSlot(
+                                        mealTime = "Breakfast",
+                                        mealPlanWithRecipe = breakfastMeal,
+                                        onRecipeClick = { onRecipeClick(it.recipe.id) },
+                                        onDelete = {
+                                            scope.launch {
+                                                mealPlanViewModel.deleteMealPlan(it.mealPlan)
+                                                snackbarHostState.showSnackbar("Meal removed")
+                                            }
+                                        },
+                                        onAddMealClick = { mealTime ->
+                                            onNavigateToHomeWithFilter(mealTime)
+                                        }
+                                    )
+
+                                    // Lunch
+                                    MealSlot(
+                                        mealTime = "Lunch",
+                                        mealPlanWithRecipe = lunchMeal,
+                                        onRecipeClick = { onRecipeClick(it.recipe.id) },
+                                        onDelete = {
+                                            scope.launch {
+                                                mealPlanViewModel.deleteMealPlan(it.mealPlan)
+                                                snackbarHostState.showSnackbar("Meal removed")
+                                            }
+                                        },
+                                        onAddMealClick = { mealTime ->
+                                            onNavigateToHomeWithFilter(mealTime)
+                                        }
+                                    )
+
+                                    // Dinner
+                                    MealSlot(
+                                        mealTime = "Dinner",
+                                        mealPlanWithRecipe = dinnerMeal,
+                                        onRecipeClick = { onRecipeClick(it.recipe.id) },
+                                        onDelete = {
+                                            scope.launch {
+                                                mealPlanViewModel.deleteMealPlan(it.mealPlan)
+                                                snackbarHostState.showSnackbar("Meal removed")
+                                            }
+                                        },
+                                        onAddMealClick = { mealTime ->
+                                            onNavigateToHomeWithFilter(mealTime)
+                                        }
+                                    )
+                                }
+
+                                if (dayMealPlans.isEmpty()) {
+                                    Text(
+                                        text = "No meals planned for $day",
+                                        fontSize = 16.sp,
+                                        color = Color.Gray,
+                                        modifier = Modifier.padding(vertical = 16.dp, horizontal = 8.dp)
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(4.dp))
+                        }
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
-
-            if (isLoading) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(color = Color.Black)
-                }
-            } else {
-                // Meals for selected day
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    // Breakfast
-                    MealSlot(
-                        mealTime = "Breakfast",
-                        mealPlanWithRecipe = breakfastMeal,
-                        onRecipeClick = { onRecipeClick(it.recipe.id) },
-                        onDelete = {
-                            scope.launch {
-                                mealPlanViewModel.deleteMealPlan(it.mealPlan)
-                                snackbarHostState.showSnackbar("Meal removed")
-                            }
-                        }
-                    )
-
-                    // Lunch
-                    MealSlot(
-                        mealTime = "Lunch",
-                        mealPlanWithRecipe = lunchMeal,
-                        onRecipeClick = { onRecipeClick(it.recipe.id) },
-                        onDelete = {
-                            scope.launch {
-                                mealPlanViewModel.deleteMealPlan(it.mealPlan)
-                                snackbarHostState.showSnackbar("Meal removed")
-                            }
-                        }
-                    )
-
-                    // Dinner
-                    MealSlot(
-                        mealTime = "Dinner",
-                        mealPlanWithRecipe = dinnerMeal,
-                        onRecipeClick = { onRecipeClick(it.recipe.id) },
-                        onDelete = {
-                            scope.launch {
-                                mealPlanViewModel.deleteMealPlan(it.mealPlan)
-                                snackbarHostState.showSnackbar("Meal removed")
-                            }
-                        }
-                    )
-                }
-                if (dayMealPlans.isEmpty()) {
-                    Spacer(modifier = Modifier.height(32.dp))
-                    Text(
-                        text = "No meals planned for $selectedDay",
-                        fontSize = 16.sp,
-                        color = Color.Gray,
-                        modifier = Modifier.align(Alignment.CenterHorizontally)
-                    )
-                }
-            }
+            Spacer(modifier = Modifier.height(80.dp))
         }
 
         SnackbarHost(
@@ -213,7 +227,8 @@ fun MealSlot(
     mealTime: String,
     mealPlanWithRecipe: MealPlanWithRecipe?,
     onRecipeClick: (MealPlanWithRecipe) -> Unit,
-    onDelete: (MealPlanWithRecipe) -> Unit
+    onDelete: (MealPlanWithRecipe) -> Unit,
+    onAddMealClick: (String) -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -258,7 +273,6 @@ fun MealSlot(
             Spacer(modifier = Modifier.height(8.dp))
 
             if (mealPlanWithRecipe != null) {
-                // Show recipe
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -299,9 +313,10 @@ fun MealSlot(
                     }
                 }
             } else {
-                // Empty slot
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onAddMealClick(mealTime) },
                     shape = RoundedCornerShape(8.dp),
                     color = Color.White,
                     border = ButtonDefaults.outlinedButtonBorder
@@ -321,7 +336,7 @@ fun MealSlot(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "No meal planned",
+                            text = "No meal planned - Tap to add",
                             fontSize = 14.sp,
                             color = Color.Gray
                         )

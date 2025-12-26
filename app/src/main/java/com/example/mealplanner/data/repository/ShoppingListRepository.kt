@@ -8,15 +8,12 @@ class ShoppingListRepository(private val shoppingListDao: ShoppingListDao) {
 
     val allShoppingItems: Flow<List<ShoppingListEntity>> = shoppingListDao.getAllShoppingItems()
 
-    val unpurchasedItems: Flow<List<ShoppingListEntity>> = shoppingListDao.getUnpurchasedItems()
 
     suspend fun insertShoppingItem(item: ShoppingListEntity): Long {
         return shoppingListDao.insertShoppingItem(item)
     }
 
-    suspend fun insertShoppingItems(items: List<ShoppingListEntity>) {
-        shoppingListDao.insertShoppingItems(items)
-    }
+
 
     suspend fun updateShoppingItem(item: ShoppingListEntity) {
         shoppingListDao.updateShoppingItem(item)
@@ -30,7 +27,4 @@ class ShoppingListRepository(private val shoppingListDao: ShoppingListDao) {
         shoppingListDao.deletePurchasedItems()
     }
 
-    fun getShoppingItemsByDay(day: String): Flow<List<ShoppingListEntity>> {
-        return shoppingListDao.getShoppingItemsByDay(day)
-    }
 }

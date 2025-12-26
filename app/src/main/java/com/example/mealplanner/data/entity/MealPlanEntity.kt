@@ -21,7 +21,7 @@ data class MealPlanEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
     val recipeId: Long,
-    val dayOfWeek: String, // Monday, Tuesday, etc.
-    val mealTime: String, // Breakfast, Lunch, Dinner
-    val scheduledTime: String? = null // HH:mm format for notifications
+    val dayOfWeek: String,
+    val mealTime: String,
+    val scheduledTime: String? = null
 )

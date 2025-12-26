@@ -36,14 +36,20 @@ class MealPlanViewModel(application: Application) : AndroidViewModel(application
         )
     }
 
-    fun addMealPlan(recipeId: Long, dayOfWeek: String, mealTime: String, scheduledTime: String?) {
+    fun addMealPlan(
+        recipeId: Long,
+        dayOfWeek: String,
+        mealTime: String,
+        scheduledTime: String?,
+        recipeName: String,
+        recipeMealTime: String
+    ) {
         viewModelScope.launch {
             _isLoading.value = true
             try {
                 // Check if meal already exists for this day/time
                 val existingMeal = repository.getMealPlanByDayAndMealTime(dayOfWeek, mealTime)
                 if (existingMeal != null) {
-                    // Delete existing meal first
                     repository.deleteMealPlan(existingMeal)
                 }
 
@@ -53,14 +59,14 @@ class MealPlanViewModel(application: Application) : AndroidViewModel(application
                     mealTime = mealTime,
                     scheduledTime = scheduledTime
                 )
-                repository.insertMealPlan(mealPlan)
+
+                // Pass recipe metadata to repository
+                repository.insertMealPlan(mealPlan, recipeName, recipeMealTime)
             } finally {
                 _isLoading.value = false
             }
         }
     }
-
-
 
     fun deleteMealPlan(mealPlan: MealPlanEntity) {
         viewModelScope.launch {

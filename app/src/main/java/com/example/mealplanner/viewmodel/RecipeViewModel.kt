@@ -1,6 +1,7 @@
 package com.example.mealplanner.viewmodel
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mealplanner.data.api.RetrofitInstance
@@ -12,6 +13,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.File
+import java.io.FileOutputStream
 
 class RecipeViewModel(application: Application) : AndroidViewModel(application) {
     private val repository: RecipeRepository
@@ -42,17 +45,52 @@ class RecipeViewModel(application: Application) : AndroidViewModel(application) 
         fetchApiRecipes()
     }
 
+
+    fun saveImageToInternalStorage(uri: Uri): String? {
+        return try {
+            val context = getApplication<Application>().applicationContext
+            val inputStream = context.contentResolver.openInputStream(uri)
+
+            // Create a unique filename
+            val fileName = "recipe_${System.currentTimeMillis()}.jpg"
+            val file = File(context.filesDir, fileName)
+
+            // Copy the image
+            inputStream?.use { input ->
+                FileOutputStream(file).use { output ->
+                    input.copyTo(output)
+                }
+            }
+
+            file.absolutePath
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+    }
+
+
+    fun deleteImageFromInternalStorage(imagePath: String?) {
+        imagePath?.let {
+            try {
+                val file = File(it)
+                if (file.exists()) {
+                    file.delete()
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+
     fun insertRecipe(recipe: RecipeEntity) {
         viewModelScope.launch {
             repository.insertRecipe(recipe)
         }
     }
 
-    fun insertRecipes(recipes: List<RecipeEntity>) {
-        viewModelScope.launch {
-            repository.insertRecipes(recipes)
-        }
-    }
+
 
     fun updateRecipe(recipe: RecipeEntity) {
         viewModelScope.launch {
@@ -62,6 +100,9 @@ class RecipeViewModel(application: Application) : AndroidViewModel(application) 
 
     fun deleteRecipe(recipe: RecipeEntity) {
         viewModelScope.launch {
+            if (recipe.imageUrl?.startsWith("http") == false) {
+                deleteImageFromInternalStorage(recipe.imageUrl)
+            }
             repository.deleteRecipe(recipe)
         }
     }
@@ -70,43 +111,17 @@ class RecipeViewModel(application: Application) : AndroidViewModel(application) 
         _currentPage.value = page
     }
 
-    fun setLoading(loading: Boolean) {
-        _isLoading.value = loading
-    }
-
-    fun getPaginatedRecipes(page: Int, pageSize: Int = 8): List<RecipeEntity> {
-        val allRecipesList = allRecipes.value
+    fun getPaginatedRecipesFiltered(recipes: List<RecipeEntity>, page: Int, pageSize: Int): List<RecipeEntity> {
         val startIndex = page * pageSize
-        val endIndex = minOf(startIndex + pageSize, allRecipesList.size)
-
-        return if (startIndex < allRecipesList.size) {
-            allRecipesList.subList(startIndex, endIndex)
-        } else {
-            emptyList()
-        }
+        return recipes.drop(startIndex).take(pageSize)
     }
 
-    fun getTotalPages(pageSize: Int = 8): Int {
-        val total = allRecipes.value.size
-        return if (total == 0) 1 else (total + pageSize - 1) / pageSize
+    fun getTotalPagesFiltered(recipes: List<RecipeEntity>, pageSize: Int): Int {
+        return (recipes.size + pageSize - 1) / pageSize
     }
 
-    fun getPaginatedApiRecipes(page: Int, pageSize: Int = 8): List<RecipeEntity> {
-        val apiRecipesList = apiRecipes.value
-        val startIndex = page * pageSize
-        val endIndex = minOf(startIndex + pageSize, apiRecipesList.size)
 
-        return if (startIndex < apiRecipesList.size) {
-            apiRecipesList.subList(startIndex, endIndex)
-        } else {
-            emptyList()
-        }
-    }
 
-    fun getApiTotalPages(pageSize: Int = 8): Int {
-        val total = apiRecipes.value.size
-        return if (total == 0) 1 else (total + pageSize - 1) / pageSize
-    }
 
     fun fetchApiRecipes() {
         viewModelScope.launch {
@@ -143,9 +158,16 @@ class RecipeViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun importApiRecipe(recipe: RecipeEntity) {
-        viewModelScope.launch {
-            repository.insertRecipe(recipe.copy(isFromApi = false))
+    suspend fun importApiRecipe(recipe: RecipeEntity): Boolean {
+        val existingRecipe = recipe.apiId?.let {
+            repository.getRecipeByApiId(it)
+        }
+
+        return if (existingRecipe == null) {
+            repository.insertRecipe(recipe.copy(isFromApi = true))
+            true
+        } else {
+            false
         }
     }
 

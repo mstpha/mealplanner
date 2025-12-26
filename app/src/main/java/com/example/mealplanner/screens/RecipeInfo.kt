@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,6 +31,7 @@ fun RecipeInfo(
     recipeId: Long?,
     onNavigateBack: () -> Unit = {},
     onNavigateToWeekPlan: () -> Unit = {},
+    onNavigateToEdit: (Long) -> Unit = {},
     recipeViewModel: RecipeViewModel = viewModel(),
     mealPlanViewModel: MealPlanViewModel = viewModel()
 ) {
@@ -141,6 +143,24 @@ fun RecipeInfo(
                         }
 
                         if (recipe?.isFromApi == false) {
+                            // Edit Button
+                            IconButton(
+                                onClick = { onNavigateToEdit(recipe!!.id) },
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .background(
+                                        Color(0xFFE3F2FD),
+                                        RoundedCornerShape(12.dp)
+                                    )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = "Edit Recipe",
+                                    tint = Color(0xFF1976D2)
+                                )
+                            }
+                        }
+                            // Delete Button
                             IconButton(
                                 onClick = { showDeleteDialog = true },
                                 modifier = Modifier
@@ -156,7 +176,7 @@ fun RecipeInfo(
                                     tint = Color(0xFFD32F2F)
                                 )
                             }
-                        }
+
                     }
 
                     Spacer(modifier = Modifier.height(24.dp))
@@ -232,7 +252,9 @@ fun RecipeInfo(
                             recipeId = recipe!!.id,
                             dayOfWeek = day,
                             mealTime = mealTime,
-                            scheduledTime = scheduledTime
+                            scheduledTime = scheduledTime,
+                            recipeName = recipe!!.name,
+                            recipeMealTime = recipe!!.mealTime
                         )
                         showAddToMealPlanDialog = false
                         snackbarHostState.showSnackbar("Added to meal plan!")
@@ -254,7 +276,6 @@ fun RecipeInfo(
                             scope.launch {
                                 recipeViewModel.deleteRecipe(recipe!!)
                                 showDeleteDialog = false
-                                snackbarHostState.showSnackbar("Recipe deleted")
                                 onNavigateBack()
                             }
                         },

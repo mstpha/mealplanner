@@ -20,6 +20,11 @@ class RecipeRepository(private val recipeDao: RecipeDao) {
         recipeDao.updateRecipe(recipe)
     }
 
+
+    suspend fun getRecipeByApiId(apiId: String): RecipeEntity? {
+        return recipeDao.getRecipeByApiId(apiId)
+    }
+
     suspend fun deleteRecipe(recipe: RecipeEntity) {
         recipeDao.deleteRecipe(recipe)
     }
@@ -28,7 +33,5 @@ class RecipeRepository(private val recipeDao: RecipeDao) {
         return recipeDao.getRecipeById(id)
     }
 
-    fun getRecipesByMealTime(mealTime: String): Flow<List<RecipeEntity>> {
-        return recipeDao.getRecipesByMealTime(mealTime)
-    }
+
 }

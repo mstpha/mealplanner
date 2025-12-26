@@ -1,21 +1,29 @@
 package com.example.mealplanner.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.rememberAsyncImagePainter
 import com.example.mealplanner.data.entity.RecipeEntity
 import com.example.mealplanner.viewmodel.RecipeViewModel
 
@@ -30,12 +38,19 @@ fun AddRecipe(
     var selectedMealTime by remember { mutableStateOf("Breakfast") }
     var currentIngredient by remember { mutableStateOf("") }
     var ingredients by remember { mutableStateOf(listOf<String>()) }
+    var imageUri by remember { mutableStateOf<Uri?>(null) }
     var expanded by remember { mutableStateOf(false) }
     var showSuccessSnackbar by remember { mutableStateOf(false) }
 
     val mealTimes = listOf("Breakfast", "Lunch", "Dinner")
-
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // Image picker launcher
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        imageUri = uri
+    }
 
     LaunchedEffect(showSuccessSnackbar) {
         if (showSuccessSnackbar) {
@@ -55,6 +70,69 @@ fun AddRecipe(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.Start
         ) {
+            Text(
+                text = "Recipe Image",
+                fontSize = 18.sp,
+                modifier = Modifier.padding(bottom = 8.dp),
+                color = Color.Black
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(200.dp)
+                    .border(
+                        width = 2.dp,
+                        color = Color.Gray,
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                    .clickable { imagePickerLauncher.launch("image/*") },
+                contentAlignment = Alignment.Center
+            ) {
+                if (imageUri != null) {
+                    Image(
+                        painter = rememberAsyncImagePainter(imageUri),
+                        contentDescription = "Selected recipe image",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                    // Remove image button
+                    IconButton(
+                        onClick = { imageUri = null },
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp)
+                            .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(50))
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Remove image",
+                            tint = Color.White
+                        )
+                    }
+                } else {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Add photo",
+                            modifier = Modifier.size(48.dp),
+                            tint = Color.Gray
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Tap to add image",
+                            color = Color.Gray,
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             OutlinedTextField(
                 value = recipeName,
                 onValueChange = { recipeName = it },
@@ -200,11 +278,15 @@ fun AddRecipe(
             // Save Recipe Button
             Button(
                 onClick = {
+                    val savedImagePath = imageUri?.let { uri ->
+                        viewModel.saveImageToInternalStorage(uri)
+                    }
                     val recipe = RecipeEntity(
                         name = recipeName,
                         mealTime = selectedMealTime,
                         ingredients = ingredients,
-                        isFromApi = false
+                        isFromApi = false,
+                        imageUrl = savedImagePath // Save the image path
                     )
 
                     viewModel.insertRecipe(recipe)
@@ -214,6 +296,7 @@ fun AddRecipe(
                     selectedMealTime = "Breakfast"
                     currentIngredient = ""
                     ingredients = emptyList()
+                    imageUri = null
 
                     showSuccessSnackbar = true
                     onRecipeSaved()

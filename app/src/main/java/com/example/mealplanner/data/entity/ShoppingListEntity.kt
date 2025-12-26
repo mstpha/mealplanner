@@ -23,5 +23,7 @@ data class ShoppingListEntity(
     val mealPlanId: Long,
     val ingredient: String,
     val isPurchased: Boolean = false,
-    val dayOfWeek: String // To group items by meal plan day
+    val dayOfWeek: String,
+    val recipeName: String = "",
+    val mealTime: String = ""
 )
